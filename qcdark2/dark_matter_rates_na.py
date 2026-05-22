@@ -164,3 +164,34 @@ def get_dR_dE(epsilon: DielectricFunction,
     dR_dE = (prefactor * dR_dE * u.eV * c).to('1/ (kg yr eV)')
 
     return dR_dE, E 
+
+
+def recoil_spectrum(dR, ionization_file='../external_files/p100K.dat', E_max=50, dE=0.1):
+    r"""
+    Calculates the electron recoil spectrum
+    Inputs:
+        dR: (N_E, ) np.ndarray: differential rate (dR_dE) in events/kg/year/eV
+        ionization_file: str: location of ionization yield model
+        E_max: float
+        dE: float
+    Output:
+        R_Q: (N_Q, ) np.ndarray: \Delta R_Q - events for a given ionization yield Q in events/kg/year
+    """
+    dR = dR.value
+    E = np.arange(0, E_max + dE, dE)
+
+    ionization_inp = np.genfromtxt(ionization_file).transpose()
+    E_ionization = ionization_inp[0]
+    pair_creation_prob = ionization_inp[1:]
+    E_min, E_max = E_ionization.min(), E_ionization.max()
+    #print('Input file has probabilities listed for {:.2f} eV <= E <= {:.2f} eV.\nAll rates outside this range will be ignored.'.format(E_min, E_max))
+
+    E = np.round(E, 5)
+    E, dR = E[(E >= E_min) & (E <= E_max)], dR[(E >= E_min) & (E <= E_max)]
+  
+    N_max_pairs = pair_creation_prob.shape[0]
+    R_Q = np.zeros(N_max_pairs, dtype='float')
+    for n in range(N_max_pairs):
+        R_Q[n] = np.sum(dR*dE*np.interp(E, E_ionization, pair_creation_prob[n]))
+
+    return R_Q
